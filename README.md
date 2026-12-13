@@ -7,6 +7,7 @@ Eine Sammlung kleiner Lern-Apps. Sie laufen direkt im Browser, ohne Installation
 | App | Beschreibung |
 | --- | --- |
 | [Karteikarten](apps/karteikarten/) | Eigene Karten anlegen und mit dem Leitner-System lernen |
+| [Vokabeln](apps/vokabeln/) | Vokabeln von Buchseiten fotografieren, als Karteikarten lernen, Punkte und Tierbabys sammeln. Lässt sich auf dem Handy installieren. |
 
 ## Starten
 
@@ -23,6 +24,7 @@ Dann <http://localhost:8000> aufrufen.
 ```
 index.html          Startseite mit allen Apps
 shared/style.css    Gemeinsames Aussehen (Farben, Buttons, Karten)
+shared/tiere/       20 gemalte Tierbabys als Belohnungen für alle Apps
 apps/<name>/        Jede App in ihrem eigenen Ordner
   index.html
   style.css
