@@ -79,26 +79,83 @@ export async function bildVorbereiten(datei) {
   return canvas;
 }
 
-export async function erkennen(datei, onFortschritt) {
-  fortschrittMelden = onFortschritt || (() => {});
-  fortschrittMelden('Bild wird vorbereitet …', 0);
-  const canvas = await bildVorbereiten(datei);
-  const w = await worker();
-  fortschrittMelden('Lese Wörter …', 0);
-  // rotateAuto: schiefe Fotos werden vor dem Lesen gerade gedreht
-  const { data } = await w.recognize(canvas, { rotateAuto: true }, { blocks: true, text: true });
+function drehen(canvas, grad) {
+  if (!grad) return canvas;
+  const c = document.createElement('canvas');
+  const quer = grad % 180 !== 0;
+  c.width = quer ? canvas.height : canvas.width;
+  c.height = quer ? canvas.width : canvas.height;
+  const ctx = c.getContext('2d');
+  ctx.translate(c.width / 2, c.height / 2);
+  ctx.rotate((grad * Math.PI) / 180);
+  ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  return c;
+}
+
+function verkleinern(canvas, max) {
+  const f = Math.min(1, max / Math.max(canvas.width, canvas.height));
+  if (f === 1) return canvas;
+  const c = document.createElement('canvas');
+  c.width = Math.round(canvas.width * f);
+  c.height = Math.round(canvas.height * f);
+  c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+  return c;
+}
+
+function woerterAus(data) {
   const woerter = [];
   for (const block of data.blocks || []) {
     for (const absatz of block.paragraphs || []) {
       for (const zeile of absatz.lines || []) {
         for (const wort of zeile.words || []) {
           const text = (wort.text || '').trim();
-          if (!text || wort.confidence < 20) continue;
-          woerter.push({ text, x0: wort.bbox.x0, x1: wort.bbox.x1, y0: wort.bbox.y0, y1: wort.bbox.y1 });
+          if (!text) continue;
+          woerter.push({ text, conf: wort.confidence, x0: wort.bbox.x0, x1: wort.bbox.x1, y0: wort.bbox.y0, y1: wort.bbox.y1 });
         }
       }
     }
   }
+  return woerter;
+}
+
+// Wie gut lesbar ist ein Ergebnis? Viele sicher erkannte, echte Wörter = gut
+function lesbarkeit(woerter) {
+  return woerter
+    .filter(w => w.conf >= 60 && /^[(]?[A-Za-zÄÖÜäöüß]{3,}/.test(w.text))
+    .reduce((s, w) => s + w.text.length, 0);
+}
+
+// Liegt das Foto quer? Kurz in drei Richtungen probelesen und die beste nehmen.
+async function richtungFinden(w, canvas) {
+  const klein = verkleinern(canvas, 1400);
+  let beste = { grad: 0, punkte: -1 };
+  for (const grad of [0, 90, 270]) {
+    fortschrittMelden('Finde heraus, wie das Foto liegt …', grad === 0 ? 0.1 : grad === 90 ? 0.4 : 0.7);
+    const { data } = await w.recognize(drehen(klein, grad), {}, { blocks: true, text: false });
+    const woerter = woerterAus(data);
+    const punkte = lesbarkeit(woerter);
+    if (punkte > beste.punkte) beste = { grad, punkte };
+    // Gerade Fotos mit gut lesbarem Text: nicht weiter probieren
+    if (grad === 0 && woerter.length >= 12) {
+      const sicher = woerter.filter(x => x.conf >= 70).length / woerter.length;
+      if (sicher > 0.7) break;
+    }
+  }
+  return beste.grad;
+}
+
+export async function erkennen(datei, onFortschritt) {
+  fortschrittMelden = onFortschritt || (() => {});
+  fortschrittMelden('Bild wird vorbereitet …', 0);
+  const vorbereitet = await bildVorbereiten(datei);
+  const w = await worker();
+  const grad = await richtungFinden(w, vorbereitet);
+  const canvas = drehen(vorbereitet, grad);
+  fortschrittMelden('Lese Wörter …', 0);
+  // rotateAuto: leicht schiefe Fotos werden vor dem Lesen gerade gedreht
+  const { data } = await w.recognize(canvas, { rotateAuto: true }, { blocks: true, text: false });
+  const woerter = woerterAus(data).filter(x => x.conf >= 20);
+  window.__ocrWoerter = woerter; // zur Fehlersuche
   return paareBilden(woerter, canvas.width);
 }
 
@@ -114,7 +171,8 @@ const LAUTSCHRIFT = /[\[\]ˈˌəɪʊæʌɒɔːθðʃʒŋɜɑ]/;
 
 function istLautschrift(text) {
   const t = text.trim();
-  return LAUTSCHRIFT.test(t) || /^\/.*\/?$/.test(t) || /^[\[{]/.test(t) || /[\]}]$/.test(t);
+  return LAUTSCHRIFT.test(t) || /^\/.+\/?$/.test(t) || /^[\[{|]/.test(t) || /[\]}|]$/.test(t) ||
+    /^[a-z]*['ː:][a-z]+[a-z:ː']*$/i.test(t) && !/'(s|t|ll|re|ve|d|m)$/i.test(t);
 }
 
 // Lautschrift in eckigen/geschweiften Klammern oder /.../ aus einem Text entfernen
@@ -125,7 +183,7 @@ function ohneLautschrift(text) {
 function aufraeumen(text) {
   return text
     .replace(/^[\s\-–•·*>»|]+/, '')
-    .replace(/[\s\-–•·*|]+$/, '')
+    .replace(/(\s[\-–]|[\s–•·*|])+$/, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -141,12 +199,29 @@ function deutschPunkte(text) {
     if (DE_WOERTER.has(w)) p += 2;
     if (EN_WOERTER.has(w)) p -= 2;
   }
-  if (/(ung|keit|heit|chen|lich|isch)\b/i.test(text)) p += 1;
+  if (/(ung|keit|heit|chen|lich|isch|schaft|tik)\b/i.test(text)) p += 1;
+  // Deutsche Nomen beginnen groß, englische Stichwörter meist klein
+  const grossAnfang = worte.length && /^[A-ZÄÖÜ]/.test(text.replace(/^[(\s]+/, '')) && !/^I\b/.test(text);
+  if (grossAnfang && worte.length <= 6) p += 1.5;
   if (/(tion|ing|ly|ful|ous)\b/i.test(text)) p -= 1;
   return p;
 }
 
-export function paareBilden(woerter, bildBreite) {
+// Seitenangaben wie "p.26", "S. 12" oder reine Zahlen gehören nicht zu den Vokabeln
+function istSeitenangabe(text) {
+  return /^(p|s|pp|seite|page)\.?\d*$/i.test(text) || /^\d+[,:]?$/.test(text);
+}
+
+const UEBERSCHRIFT = /^(unit|vocabulary|vocab|words|wortschatz|wörter|wörterverzeichnis|lektion|chapter|kapitel|page|seite)\b/i;
+
+export function paareBilden(woerterRoh, bildBreite) {
+  // Seitenzahlen und "p.26" vorab entfernen ("p." + "26" kann auch getrennt erkannt werden)
+  const woerter = woerterRoh.filter((w, i) => {
+    if (istSeitenangabe(w.text)) return false;
+    const vor = woerterRoh[i - 1];
+    if (/^\d+$/.test(w.text) && vor && /^(p|s|pp)\.$/i.test(vor.text)) return false;
+    return true;
+  });
   if (!woerter.length) return [];
   const hoehe = median(woerter.map(w => w.y1 - w.y0)) || 20;
 
@@ -164,14 +239,17 @@ export function paareBilden(woerter, bildBreite) {
     }
   }
 
-  // 2. Jede Zeile an großen Lücken in Spalten-Stücke teilen
-  const luecke = Math.max(hoehe * 2.2, bildBreite * 0.035);
+  // 2. Jede Zeile an großen Lücken in Stücke teilen
+  const luecke = Math.max(hoehe * 2.2, bildBreite * 0.03);
+  const alleStuecke = [];
   for (const z of zeilen) {
     z.woerter.sort((a, b) => a.x0 - b.x0);
     z.stuecke = [];
     let akt = null;
     for (const w of z.woerter) {
-      if (akt && w.x0 - akt.x1 < luecke) {
+      // Nach einer Lautschrift wie [ˈtreɪnɪŋ kɔːs] beginnt oft direkt die deutsche Spalte
+      const nachLautschrift = akt && /[\]}|]$/.test(akt.text) && /\[|\{/.test(akt.text);
+      if (akt && !nachLautschrift && w.x0 - akt.x1 < luecke) {
         akt.text += ' ' + w.text;
         akt.x1 = w.x1;
       } else {
@@ -180,51 +258,94 @@ export function paareBilden(woerter, bildBreite) {
       }
     }
     z.stuecke = z.stuecke
-      .map(s => ({ ...s, text: aufraeumen(s.text) }))
-      .filter(s => s.text && /[A-Za-zÄÖÜäöüß]/.test(s.text));
+      .map(st => ({ ...st, text: aufraeumen(ohneLautschrift(st.text).split(' ').filter(t => !istLautschrift(t)).join(' ')) }))
+      .filter(st => st.text && /[A-Za-zÄÖÜäöüß]{2,}/.test(st.text));
+    alleStuecke.push(...z.stuecke);
   }
+  if (!alleStuecke.length) return [];
 
-  // 3. Wo beginnt die rechte Spalte?
-  const rechtsStarts = zeilen.filter(z => z.stuecke.length >= 2).map(z => z.stuecke[z.stuecke.length - 1].x0);
-  const grenze = rechtsStarts.length ? median(rechtsStarts) - luecke : bildBreite * 0.5;
+  // 3. Spalten finden: Stücke, die etwa an derselben Stelle beginnen, bilden eine Spalte
+  const toleranz = hoehe * 2.5;
+  const starts = alleStuecke.map(st => st.x0).sort((a, b) => a - b);
+  let spalten = [];
+  for (const x of starts) {
+    const letzte = spalten[spalten.length - 1];
+    if (letzte && x - letzte.max <= toleranz) { letzte.xs.push(x); letzte.max = x; }
+    else spalten.push({ xs: [x], max: x });
+  }
+  spalten = spalten.filter(sp => sp.xs.length >= 2).map(sp => ({ start: median(sp.xs), anzahl: sp.xs.length, texte: [] }));
 
-  // 4. Paare bilden
+  const spalteVon = st => {
+    let wahl = -1;
+    spalten.forEach((sp, i) => { if (sp.start <= st.x0 + toleranz) wahl = i; });
+    return Math.max(0, wahl);
+  };
+
+  if (spalten.length < 2) return einspaltig(zeilen);
+
+  for (const z of zeilen) for (const st of z.stuecke) { st.spalte = spalteVon(st); spalten[st.spalte].texte.push(st.text); }
+
+  // Englisch: die linke Spalte mit den Stichwörtern (nicht nur ein, zwei Überschriften)
+  const maxAnzahl = Math.max(...spalten.map(sp => sp.anzahl));
+  let enSpalte = spalten.findIndex(sp => sp.anzahl >= Math.max(2, maxAnzahl * 0.35));
+  if (enSpalte < 0) enSpalte = 0;
+  // Deutsch: die Spalte rechts davon, die am deutschesten aussieht
+  let deSpalte = -1, besteWertung = -Infinity;
+  spalten.forEach((sp, i) => {
+    if (i <= enSpalte || sp.anzahl < 2) return;
+    const wertung = sp.texte.reduce((s, t) => s + deutschPunkte(t), 0) / sp.texte.length;
+    if (wertung > besteWertung) { besteWertung = wertung; deSpalte = i; }
+  });
+  if (deSpalte < 0) return einspaltig(zeilen);
+
+  // Erklärungen/Beispielsätze: die Spalte direkt rechts neben Deutsch -> Notiz.
+  // (Was noch weiter rechts steht, ist meist schon die Nachbarseite.)
+  const notizSpalte = spalten[deSpalte + 1] && spalten[deSpalte + 1].anzahl >= 2 ? deSpalte + 1 : -1;
+
+  // 4. Einträge bilden. Zeilen ohne englisches Stichwort setzen den vorigen Eintrag fort.
+  const paare = [];
+  let akt = null;
+  const anhaengen = (alt, neu) => !alt ? neu : /[a-zäöüß]-$/i.test(alt) ? alt.slice(0, -1) + neu : alt + ' ' + neu;
+  for (const z of zeilen) {
+    const teil = nr => z.stuecke.filter(st => st.spalte === nr).map(st => st.text).join(' ');
+    const en = teil(enSpalte);
+    const de = teil(deSpalte);
+    const notiz = notizSpalte >= 0 ? teil(notizSpalte) : '';
+    if (en) {
+      if (!de && akt && !akt.de) akt.en += ' ' + en;       // englisches Stichwort über zwei Zeilen
+      else { akt = { en, de, notiz: '' }; paare.push(akt); }
+    } else if (de && akt) {
+      akt.de = anhaengen(akt.de, de);                       // deutsche Bedeutung über mehrere Zeilen
+    }
+    if (notiz && akt) akt.notiz = anhaengen(akt.notiz, notiz);
+  }
+  return nachbearbeiten(paare);
+}
+
+// Für einfache Listen ohne erkennbare Spalten: "word – Wort" oder "word = Wort"
+function einspaltig(zeilen) {
   const paare = [];
   for (const z of zeilen) {
-    const st = z.stuecke;
-    if (!st.length) continue;
-    if (st.length === 1) {
-      const s = st[0];
-      // Überschrift oder Seitenzahl? ("Unit 3", "Vocabulary", "S. 12")
-      const anzahlWorte = s.text.split(' ').length;
-      if (/\d/.test(s.text) && anzahlWorte <= 5) continue;
-      if (/^(unit|vocabulary|vocab|words|wortschatz|wörter|lektion|chapter|kapitel|page|seite)\b/i.test(s.text) && anzahlWorte <= 5) continue;
-      const vorher = paare[paare.length - 1];
-      if (s.x0 > grenze) {
-        // Umbruch der deutschen Spalte -> an das vorige Paar anhängen
-        if (vorher && vorher.de) vorher.de += ' ' + s.text;
-        else if (vorher) vorher.de = s.text;
-        else paare.push({ en: '', de: s.text, notiz: '' });
-      } else if (vorher && !vorher.de && vorher.en) {
-        vorher.en += ' ' + s.text;
-      } else {
-        paare.push({ en: s.text, de: '', notiz: '' });
-      }
-      continue;
-    }
-    const links = st[0].text;
-    const rechts = st[st.length - 1].text;
-    const mitte = st.slice(1, -1).map(s => s.text).filter(t => !istLautschrift(t));
-    paare.push({ en: links, de: rechts, notiz: mitte.join(' ') });
+    const text = z.stuecke.map(st => st.text).join('   ');
+    const teile = text.split(/\s{3,}|\s[–—-]\s|\s=\s/).map(t => t.trim()).filter(Boolean);
+    if (teile.length >= 2) paare.push({ en: teile[0], de: teile[teile.length - 1], notiz: '' });
   }
+  return nachbearbeiten(paare);
+}
 
-  // 5. Lautschrift aus den Wörtern entfernen, Sprachen prüfen
+function nachbearbeiten(paare) {
   for (const p of paare) {
-    p.en = aufraeumen(ohneLautschrift(p.en).split(' ').filter(t => !istLautschrift(t)).join(' '));
-    p.de = aufraeumen(ohneLautschrift(p.de).split(' ').filter(t => !istLautschrift(t)).join(' '));
-    if (p.en && p.de && deutschPunkte(p.en) - deutschPunkte(p.de) >= 2) {
-      [p.en, p.de] = [p.de, p.en];
-    }
+    p.en = aufraeumen(ohneLautschrift(p.en).split(' ').filter(t => !istLautschrift(t)).join(' ')).replace(/[;,]$/, '');
+    p.de = aufraeumen(ohneLautschrift(p.de).split(' ').filter(t => !istLautschrift(t)).join(' ')).replace(/[;,]$/, '');
+    if (p.en && p.de && deutschPunkte(p.en) - deutschPunkte(p.de) >= 3) [p.en, p.de] = [p.de, p.en];
+    p.notiz = (p.notiz || '').replace(/\s+/g, ' ').trim()
+      .replace(/^[I!|l1]\s+(?=[A-Z])/, '')   // rotes Ausrufezeichen am Anfang
+      .replace(/\s[A-Z]{1,2}$/, '')           // Schmutz am Ende
+      .slice(0, 1000);
   }
-  return paare.filter(p => p.en || p.de);
+  let ergebnis = paare.filter(p => (p.en || p.de) && !(UEBERSCHRIFT.test(p.en) && !p.de));
+  // Zeilen ohne Übersetzung (Überschriften, Fußzeilen, Ränder) weglassen, wenn es genug echte Paare gibt
+  const vollstaendig = ergebnis.filter(p => p.en && p.de);
+  if (vollstaendig.length >= 2) ergebnis = vollstaendig;
+  return ergebnis;
 }

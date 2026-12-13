@@ -678,14 +678,14 @@ function paarZeile(p, i) {
     <input aria-label="Englisch, Zeile ${i + 1}" value="${esc(p.en)}" data-feld="en" class="${p.en ? '' : 'leer-feld'}" autocapitalize="off">
     <input aria-label="Deutsch, Zeile ${i + 1}" value="${esc(p.de)}" data-feld="de" class="${p.de ? '' : 'leer-feld'}">
     <button class="weg" data-aktion="zeile-weg" data-i="${i}" aria-label="Zeile ${i + 1} löschen">${I.x}</button>
-    ${p.notiz ? `<input aria-label="Notiz, Zeile ${i + 1}" value="${esc(p.notiz)}" data-feld="notiz" placeholder="Notiz" style="grid-column:1 / 3;font-size:13px;font-weight:600;padding:8px 10px">` : ''}
+    ${p.notiz ? `<textarea aria-label="Notiz, Zeile ${i + 1}" data-feld="notiz" placeholder="Notiz" rows="3" class="paar-notiz">${esc(p.notiz)}</textarea>` : ''}
   </div>`;
 }
 
 function fotoFelderUebernehmen() {
   document.querySelectorAll('#paare .paar').forEach(z => {
     const p = foto.paare[+z.dataset.i];
-    z.querySelectorAll('input').forEach(inp => { p[inp.dataset.feld] = inp.value; });
+    z.querySelectorAll('input, textarea').forEach(inp => { p[inp.dataset.feld] = inp.value; });
   });
 }
 

@@ -207,6 +207,7 @@ button { cursor: pointer; }
 .paar input.leer-feld { border-color: #F2B6C4; background: #FFF6F8; }
 .paar .weg { width: 40px; height: 40px; border-radius: 12px; border: none; background: var(--rot); color: var(--rot-text); display: flex; align-items: center; justify-content: center; }
 .paar .weg svg { width: 18px; height: 18px; }
+.paar-notiz { grid-column: 1 / 3; width: 100%; border: 2px solid var(--hinten-rand); background: #F4FBF7; border-radius: 12px; padding: 8px 10px; font-size: 13px; font-weight: 600; resize: vertical; outline-color: var(--gruen-text); }
 .paar-kopf { display: grid; grid-template-columns: 1fr 1fr 40px; gap: 6px; font-size: 12px; font-weight: 800; color: var(--leise); letter-spacing: .08em; margin: 14px 0 6px; }
 .lade-box { text-align: center; padding: 30px 16px; }
 .lade-box .tier-rund { margin: 0 auto 16px; animation: wackeln .8s ease-in-out infinite; }
