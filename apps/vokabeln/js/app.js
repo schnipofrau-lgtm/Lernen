@@ -167,7 +167,7 @@ function seiteStart() {
       <p>Fotografiere eine Vokabelliste aus deinem Buch oder tippe Vokabeln ein.</p>
       <button class="knopf haupt" style="margin-top:14px" data-aktion="hinzufuegen">${I.plus} Vokabeln hinzufügen</button>
     </div>`}
-  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 9</p>
+  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 10</p>
   ${untereLeiste('start')}`;
 }
 
@@ -241,6 +241,43 @@ function lernenStarten(id) {
   gehe('#/lernen/' + id);
 }
 
+// Lernfortschritt: gekonnt (Fach 4–5), fast (Fach 2–3), noch zu lernen (Fach 1)
+function lernStandHtml() {
+  const karten = kartenPool().map(p => p.karte);
+  const n = karten.length;
+  if (!n) return '';
+  const gekonnt = karten.filter(k => k.fach >= 4).length;
+  const fast = karten.filter(k => k.fach === 2 || k.fach === 3).length;
+  const offen = n - gekonnt - fast;
+  const pz = x => (x / n * 100).toFixed(2) + '%';
+  return `
+    <p class="lern-stand-text"><b class="gekonnt">${gekonnt} gekonnt</b> · <span class="fast">${fast} fast</span> · <span class="offen">${offen} noch zu lernen</span></p>
+    <div class="lern-stand-balken" role="img" aria-label="${gekonnt} von ${n} Vokabeln gekonnt, ${fast} fast, ${offen} noch zu lernen">
+      <div class="gekonnt" style="width:${pz(gekonnt)}"></div><div class="fast" style="width:${pz(fast)}"></div>
+    </div>`;
+}
+
+function lernStandZeichnen() {
+  const el = document.getElementById('lernStand');
+  if (!el) return;
+  const alt = parseInt(el.querySelector('.lern-stand-text .gekonnt')?.textContent) || 0;
+  const neu = document.createElement('div');
+  neu.innerHTML = lernStandHtml();
+  const balken = el.querySelector('.lern-stand-balken');
+  const neuBalken = neu.querySelector('.lern-stand-balken');
+  if (balken && neuBalken) {
+    // Breiten im bestehenden Balken ändern, damit er sichtbar wächst
+    el.querySelector('.lern-stand-text').innerHTML = neu.querySelector('.lern-stand-text').innerHTML;
+    balken.setAttribute('aria-label', neuBalken.getAttribute('aria-label'));
+    balken.querySelector('.gekonnt').style.width = neuBalken.querySelector('.gekonnt').style.width;
+    balken.querySelector('.fast').style.width = neuBalken.querySelector('.fast').style.width;
+  } else {
+    el.innerHTML = neu.innerHTML;
+  }
+  const jetzt = parseInt(el.querySelector('.lern-stand-text .gekonnt')?.textContent) || 0;
+  if (jetzt > alt) animieren(el.querySelector('.lern-stand-balken'), 'leuchten');
+}
+
 function kartenPool() {
   if (!sitzung) return [];
   if (sitzung.quelle === 'alle') return alleKarten();
@@ -296,6 +333,7 @@ function seiteLernen(id) {
     ${umschalter('modus', [['aufdecken', 'Aufdecken'], ['tippen', 'Eintippen']])}
     ${umschalter('richtung', [['en-de', 'EN→DE'], ['de-en', 'DE→EN'], ['mix', 'Mix']])}
   </div>
+  <div id="lernStand" class="lern-stand">${lernStandHtml()}</div>
   <div class="karten-bereich" id="kartenBereich">
     <div class="karte-huelle" id="karteHuelle">
       <button class="karte-knopf" data-aktion="umdrehen" aria-label="Karte umdrehen">
@@ -413,6 +451,7 @@ function bewerten(ergebnis) {
 
   if (ergebnis === 'falsch') {
     k.fach = 1;
+    lernStandZeichnen();
     zustand.combo = 0;
     speichern();
     umdrehen(true);
@@ -422,6 +461,7 @@ function bewerten(ergebnis) {
     vibrieren([70, 50, 70]);
   } else {
     k.fach = Math.min(5, k.fach + 1);
+    lernStandZeichnen();
     zustand.combo += 1;
     const basis = ergebnis === 'fast' ? 10 : (modus === 'tippen' ? 15 : 10);
     const bonus = zustand.combo >= 3 ? 5 : 0;
