@@ -1,6 +1,6 @@
 // Vokabel-App: Bildschirme, Lernen, Belohnungen.
 import {
-  zustand, speichern, lektion, lektionAnlegen, lektionLoeschen, karteAnlegen, alleKarten,
+  zustand, speichern, lektion, lektionAnlegen, lektionLoeschen, lektionVerschieben, karteAnlegen, alleKarten,
   findeKarte, fortschritt, serieAktualisieren, serieTage, lektionExport, lektionImport, EI_PUNKTE
 } from './daten.js';
 import { antwortPruefen } from './pruefen.js';
@@ -28,6 +28,7 @@ const I = {
   pfote: svg('<circle cx="6" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="18" cy="10" r="2"/><path d="M8 17c0-2.5 1.8-5 4-5s4 2.5 4 5c0 2-1.5 3-4 3s-4-1-4-3z"/>'),
   zurueck: svg('<path d="M15 18l-6-6 6-6"/>'),
   drehen: svg('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'),
+  verschieben: svg('<path d="M3 7h11M10 3l4 4-4 4"/><path d="M21 17H10M14 13l-4 4 4 4"/>'),
   stift: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
   kamera: svg('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>'),
   bild: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>'),
@@ -166,7 +167,7 @@ function seiteStart() {
       <p>Fotografiere eine Vokabelliste aus deinem Buch oder tippe Vokabeln ein.</p>
       <button class="knopf haupt" style="margin-top:14px" data-aktion="hinzufuegen">${I.plus} Vokabeln hinzufügen</button>
     </div>`}
-  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 8</p>
+  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 9</p>
   ${untereLeiste('start')}`;
 }
 
@@ -569,7 +570,10 @@ function seiteListe(id) {
   <button class="zurueck" data-aktion="gehe" data-ziel="#/">${I.zurueck} Lektionen</button>
   <div class="kopf" style="margin-top:4px">
     <h1 style="overflow-wrap:anywhere">${esc(l.name)}</h1>
-    <button class="rundknopf" data-aktion="umbenennen" data-id="${l.id}" aria-label="Lektion umbenennen" style="color:var(--lila)">${I.stift}</button>
+    <div style="display:flex;gap:8px;flex:none">
+      ${zustand.lektionen.length > 1 ? `<button class="rundknopf" data-aktion="verschieben" data-id="${l.id}" aria-label="In andere Lektion verschieben" style="color:var(--lila)">${I.verschieben}</button>` : ''}
+      <button class="rundknopf" data-aktion="umbenennen" data-id="${l.id}" aria-label="Lektion umbenennen" style="color:var(--lila)">${I.stift}</button>
+    </div>
   </div>
   <p class="leise" style="margin-top:4px">${l.karten.length} ${l.karten.length === 1 ? 'Vokabel' : 'Vokabeln'}</p>
   <div class="knopf-reihe">
@@ -980,6 +984,35 @@ document.addEventListener('click', e => {
           <button class="knopf zweit" data-aktion="schliessen">Abbrechen</button>
           <button class="knopf rot" data-aktion="lektion-loeschen-ok" data-id="${id}">Löschen</button>
         </div>`);
+      break;
+    }
+    case 'verschieben': {
+      const l = lektion(id);
+      const andere = zustand.lektionen.filter(x => x.id !== id);
+      blattOeffnen(`<h2>In andere Lektion verschieben</h2>
+        <p class="leise" style="margin-top:6px;font-size:14px">Alle ${l.karten.length} Vokabeln von „${esc(l.name)}“ kommen in die Lektion, die du hier wählst. „${esc(l.name)}“ wird danach gelöscht.</p>
+        ${andere.map(x => `<button class="menue-punkt" data-aktion="verschieben-wahl" data-id="${id}" data-nach="${x.id}"><span class="symbol">${I.liste}</span><span><b>${esc(x.name)}</b><span>${x.karten.length} ${x.karten.length === 1 ? 'Vokabel' : 'Vokabeln'}</span></span></button>`).join('')}`);
+      break;
+    }
+    case 'verschieben-wahl': {
+      const von = lektion(id), nach = lektion(el.dataset.nach);
+      blattOeffnen(`<h2>Wirklich verschieben?</h2>
+        <p class="leise" style="margin-top:8px;font-size:14px">Alle ${von.karten.length} Vokabeln von „${esc(von.name)}“ nach „${esc(nach.name)}“ verschieben? Notizen und Lernstand bleiben erhalten. „${esc(von.name)}“ wird danach gelöscht.</p>
+        <div class="zwei" style="margin-top:16px">
+          <button class="knopf zweit" data-aktion="schliessen">Abbrechen</button>
+          <button class="knopf haupt" data-aktion="verschieben-ok" data-id="${id}" data-nach="${nach.id}">Verschieben</button>
+        </div>`);
+      break;
+    }
+    case 'verschieben-ok': {
+      const nachId = el.dataset.nach;
+      const erg = lektionVerschieben(id, nachId);
+      blattSchliessen();
+      if (!erg) break;
+      if (sitzung && (sitzung.quelle === id || sitzung.quelle === nachId)) sitzung = null;
+      toast(`${erg.neu} ${erg.neu === 1 ? 'Vokabel' : 'Vokabeln'} verschoben${erg.doppelt ? ', ' + erg.doppelt + ' doppelte zusammengelegt' : ''}`);
+      ton('gespeichert');
+      gehe('#/liste/' + nachId);
       break;
     }
     case 'lektion-loeschen-ok': lektionLoeschen(id); blattSchliessen(); toast('Lektion gelöscht'); gehe('#/'); break;

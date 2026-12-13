@@ -62,6 +62,32 @@ export function lektionLoeschen(id) {
   speichern();
 }
 
+// Alle Vokabeln einer Lektion in eine andere verschieben; die alte Lektion verschwindet.
+// Gleiche Vokabeln (Englisch + Deutsch) werden zusammengelegt: Notizen zusammen, besserer Lernstand.
+export function lektionVerschieben(vonId, nachId) {
+  const von = lektion(vonId), nach = lektion(nachId);
+  if (!von || !nach || von === nach) return null;
+  const schluessel = k => (k.en + '|' + k.de).toLowerCase().replace(/\s+/g, ' ').trim();
+  const vorhanden = new Map(nach.karten.map(k => [schluessel(k), k]));
+  let neu = 0, doppelt = 0;
+  for (const k of von.karten) {
+    const gleich = vorhanden.get(schluessel(k));
+    if (gleich) {
+      doppelt++;
+      gleich.fach = Math.max(gleich.fach || 1, k.fach || 1);
+      const a = (gleich.notiz || '').trim(), b = (k.notiz || '').trim();
+      if (b && !a.includes(b)) gleich.notiz = (b.includes(a) ? b : (a ? a + '\n' + b : b)).slice(0, 1000);
+    } else {
+      nach.karten.push(k);
+      vorhanden.set(schluessel(k), k);
+      neu++;
+    }
+  }
+  zustand.lektionen = zustand.lektionen.filter(l => l.id !== vonId);
+  speichern();
+  return { neu, doppelt };
+}
+
 export function karteAnlegen(lek, en, de, notiz = '') {
   const k = { id: neueId(), en: en.trim(), de: de.trim(), notiz: notiz.trim(), fach: 1 };
   lek.karten.push(k);
