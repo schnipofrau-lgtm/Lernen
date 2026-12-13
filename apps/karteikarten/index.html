@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Karteikarten – Lernen</title>
+  <link rel="stylesheet" href="../../shared/style.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <a class="back" href="../../">← Alle Apps</a>
+    <h1>Karteikarten</h1>
+    <p class="subtitle">Frage lesen, Antwort aufdecken, ehrlich bewerten.</p>
+
+    <section id="lernen" class="card">
+      <div id="status" class="muted"></div>
+      <div id="karte" class="flashcard" tabindex="0" aria-live="polite">
+        <div id="vorne" class="seite"></div>
+        <div id="hinten" class="seite hidden"></div>
+      </div>
+      <div class="row center">
+        <button id="aufdecken">Antwort zeigen</button>
+        <button id="falsch" class="bad hidden">Nochmal</button>
+        <button id="richtig" class="ok hidden">Gewusst</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Neue Karte</h2>
+      <form id="neu">
+        <label>Frage<br><textarea id="frage" rows="2" required></textarea></label>
+        <label>Antwort<br><textarea id="antwort" rows="2" required></textarea></label>
+        <div class="row" style="margin-top:12px">
+          <button type="submit">Hinzufügen</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Alle Karten (<span id="anzahl">0</span>)</h2>
+      <ul id="liste"></ul>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
