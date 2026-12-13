@@ -165,7 +165,7 @@ function seiteStart() {
       <p>Fotografiere eine Vokabelliste aus deinem Buch oder tippe Vokabeln ein.</p>
       <button class="knopf haupt" style="margin-top:14px" data-aktion="hinzufuegen">${I.plus} Vokabeln hinzufügen</button>
     </div>`}
-  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 6</p>
+  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 7</p>
   ${untereLeiste('start')}`;
 }
 
@@ -316,6 +316,31 @@ function seiteLernen(id) {
   <div class="begleiter" id="begleiter">${tierRund(begleiter, 80)}</div>`;
 }
 
+// Karte wächst genau so weit, dass die ganze Notiz draufpasst (ohne Scrollen)
+function karteAnpassen() {
+  const bereich = document.getElementById('kartenBereich');
+  if (!bereich) return;
+  bereich.style.height = '';
+  bereich.classList.remove('angepasst');
+  const normal = bereich.offsetHeight;
+  let noetig = 0;
+  for (const seite of bereich.querySelectorAll('.seite')) {
+    const st = getComputedStyle(seite);
+    let h = parseFloat(st.paddingTop) + parseFloat(st.paddingBottom) + parseFloat(st.borderTopWidth) * 2;
+    const kinder = [...seite.children];
+    for (const kind of kinder) {
+      const notiz = kind.querySelector?.('.notiz');
+      h += notiz ? notiz.scrollHeight : kind.offsetHeight;
+    }
+    h += parseFloat(st.rowGap || st.gap || 0) * Math.max(0, kinder.length - 1);
+    noetig = Math.max(noetig, Math.ceil(h) + 8);
+  }
+  if (noetig > normal) {
+    bereich.classList.add('angepasst');
+    bereich.style.height = Math.min(noetig, Math.round(window.innerHeight * 0.7)) + 'px';
+  }
+}
+
 function notizHtml(k) {
   return k.notiz
     ? `<span class="notiz">${I.stift}<span>${esc(k.notiz)}</span></span>`
@@ -453,6 +478,7 @@ function notizFertig() {
   ed.remove();
   sitzung.notizOffen = false;
   document.getElementById('notizAnzeige').innerHTML = notizHtml(sitzung.karte);
+  karteAnpassen();
   stiftZeichnen();
   toast('Notiz gespeichert');
   ton('gespeichert');
@@ -1003,7 +1029,7 @@ function render() {
     default: html = seiteStart();
   }
   app.innerHTML = html;
-  if (seite === 'lernen') steuerungZeichnen();
+  if (seite === 'lernen') { steuerungZeichnen(); karteAnpassen(); }
   if (seite === 'neu' || (seite === 'foto' && foto?.status === 'fertig')) lekWahlVerknuepfen();
   window.scrollTo(0, 0);
 }
