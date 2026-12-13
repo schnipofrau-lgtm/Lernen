@@ -265,3 +265,19 @@ button { cursor: pointer; }
 .schritte { margin: 12px 0 4px 20px; padding: 0; font-size: 14px; font-weight: 600; line-height: 1.45; }
 .schritte li { margin-top: 6px; }
 .schritte a { color: var(--lila); }
+
+/* Löschen */
+.klein-weg { flex: none; width: 40px; height: 40px; border-radius: 12px; border: none; background: var(--rot); color: var(--rot-text); display: flex; align-items: center; justify-content: center; }
+.klein-weg svg { width: 20px; height: 20px; }
+.lektion-kopf .klein-weg { width: 36px; height: 36px; background: transparent; color: var(--leise); }
+.vokabel-reihe { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.vokabel-reihe .vokabel-zeile { margin-bottom: 0; flex: 1; min-width: 0; }
+#rueck {
+  position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 80;
+  transform: translate(-50%, 200%); opacity: 0; display: flex; align-items: center; gap: 12px;
+  background: #3B2F5C; color: #fff; font-weight: 700; font-size: 14px; padding: 8px 8px 8px 16px; border-radius: 16px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .2); transition: transform .3s, opacity .3s; width: max-content; max-width: 92vw;
+}
+#rueck span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rueck.zeigen { transform: translate(-50%, 0); opacity: 1; }
+#rueck button { flex: none; border: none; background: #FFD66B; color: #3B2F5C; font-weight: 800; border-radius: 10px; padding: 8px 12px; }

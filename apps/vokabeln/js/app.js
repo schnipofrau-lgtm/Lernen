@@ -150,7 +150,7 @@ function seiteStart() {
     const f = Math.round(fortschritt(l) * 100);
     return `
     <article class="lektion">
-      <div class="lektion-kopf"><h3>${esc(l.name)}</h3></div>
+      <div class="lektion-kopf"><h3>${esc(l.name)}</h3><button class="klein-weg" data-aktion="lektion-loeschen" data-id="${l.id}" aria-label="Lektion „${esc(l.name)}“ löschen">${I.muell}</button></div>
       <p class="leise" style="margin-top:2px">${l.karten.length} ${l.karten.length === 1 ? 'Vokabel' : 'Vokabeln'} · ${f} % sicher</p>
       <div class="balken"><div style="width:${f}%"></div></div>
       <div class="lektion-knoepfe">
@@ -165,7 +165,7 @@ function seiteStart() {
       <p>Fotografiere eine Vokabelliste aus deinem Buch oder tippe Vokabeln ein.</p>
       <button class="knopf haupt" style="margin-top:14px" data-aktion="hinzufuegen">${I.plus} Vokabeln hinzufügen</button>
     </div>`}
-  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 5</p>
+  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 6</p>
   ${untereLeiste('start')}`;
 }
 
@@ -550,11 +550,14 @@ function seiteListe(id) {
     <button class="knopf zweit" data-aktion="teilen" data-id="${l.id}">${I.teilen} Teilen</button>
   </div>
   <div style="margin-top:18px">
-    ${l.karten.length ? l.karten.map(k => `
+    ${l.karten.length ? '<p class="leise" style="margin-bottom:8px">Tippe auf eine Vokabel, um sie zu ändern. Mit dem Mülleimer löschst du sie.</p>' + l.karten.map(k => `
+      <div class="vokabel-reihe">
       <button class="vokabel-zeile" data-aktion="karte-bearbeiten" data-id="${k.id}">
         <span class="texte"><span class="en">${esc(k.en)}</span><br><span class="de">${esc(k.de)}</span>${k.notiz ? `<br><span class="de" style="font-size:12px">✎ ${esc(k.notiz)}</span>` : ''}</span>
         <span class="fach" aria-label="Fach ${k.fach} von 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= k.fach ? 'voll' : ''}"></i>`).join('')}</span>
-      </button>`).join('') : '<p class="leise">Noch keine Vokabeln in dieser Lektion.</p>'}
+      </button>
+      <button class="klein-weg" data-aktion="karte-loeschen" data-id="${k.id}" aria-label="„${esc(k.en)}“ löschen">${I.muell}</button>
+      </div>`).join('') : '<p class="leise">Noch keine Vokabeln in dieser Lektion.</p>'}
   </div>
   <button class="knopf rot breit" style="margin-top:20px" data-aktion="lektion-loeschen" data-id="${l.id}">${I.muell} Lektion löschen</button>
   ${untereLeiste('')}`;
@@ -573,6 +576,37 @@ function karteBearbeiten(id) {
       <button class="knopf rot" data-aktion="karte-loeschen" data-id="${k.id}">Löschen</button>
       <button class="knopf haupt" data-aktion="karte-speichern" data-id="${k.id}">Speichern</button>
     </div>`);
+}
+
+// ---------- Gelöschte Vokabel zurückholen ----------
+
+let geloescht = null;
+let rueckTimer = null;
+
+// Neu zeichnen, ohne nach oben zu springen
+function renderAnOrt() {
+  const y = window.scrollY;
+  render();
+  window.scrollTo(0, y);
+}
+
+function rueckgaengigZeigen(text) {
+  let r = document.getElementById('rueck');
+  if (!r) {
+    r = document.createElement('div');
+    r.id = 'rueck';
+    r.setAttribute('role', 'status');
+    document.body.append(r);
+  }
+  r.innerHTML = `<span>${esc(text)}</span><button data-aktion="rueckgaengig">Rückgängig</button>`;
+  r.classList.add('zeigen');
+  clearTimeout(rueckTimer);
+  rueckTimer = setTimeout(rueckgaengigVerstecken, 6000);
+}
+
+function rueckgaengigVerstecken() {
+  document.getElementById('rueck')?.classList.remove('zeigen');
+  geloescht = null;
 }
 
 // ---------- Von Hand eintippen ----------
@@ -894,8 +928,18 @@ document.addEventListener('click', e => {
     }
     case 'karte-loeschen': {
       const f = findeKarte(id);
-      f.lektion.karten = f.lektion.karten.filter(k => k.id !== id);
-      speichern(); blattSchliessen(); render(); toast('Vokabel gelöscht');
+      if (!f) break;
+      const index = f.lektion.karten.findIndex(k => k.id === id);
+      geloescht = { lektionId: f.lektion.id, karte: f.karte, index };
+      f.lektion.karten.splice(index, 1);
+      speichern(); blattSchliessen(); renderAnOrt();
+      rueckgaengigZeigen('„' + f.karte.en + '“ gelöscht');
+      break;
+    }
+    case 'rueckgaengig': {
+      const l = geloescht && lektion(geloescht.lektionId);
+      if (l) { l.karten.splice(geloescht.index, 0, geloescht.karte); speichern(); renderAnOrt(); toast('Wiederhergestellt'); }
+      geloescht = null; rueckgaengigVerstecken();
       break;
     }
     case 'hand-fertig': {
