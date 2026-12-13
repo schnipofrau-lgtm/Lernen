@@ -67,7 +67,7 @@ function blattOeffnen(inhalt, { mitte = false } = {}) {
   d.innerHTML = mitte ? inhalt : `<div class="blatt" role="dialog" aria-modal="true"><div class="blatt-griff"></div>${inhalt}</div>`;
   d.addEventListener('click', e => { if (e.target === d && !mitte) blattSchliessen(); });
   document.body.append(d);
-  const erstes = d.querySelector('input, textarea');
+  const erstes = d.querySelector('input:not([data-kein-fokus]), textarea');
   if (erstes && !mitte) setTimeout(() => erstes.focus(), 350);
   return d;
 }
@@ -165,13 +165,15 @@ function seiteStart() {
       <p>Fotografiere eine Vokabelliste aus deinem Buch oder tippe Vokabeln ein.</p>
       <button class="knopf haupt" style="margin-top:14px" data-aktion="hinzufuegen">${I.plus} Vokabeln hinzufügen</button>
     </div>`}
-  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 4</p>
+  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 5</p>
   ${untereLeiste('start')}`;
 }
 
 // ---------- Hinzufügen-Menü ----------
 
 let fotoZiel = null; // Lektion, in die ein Foto gespeichert werden soll
+
+function kiBereit() { return !!localStorage.getItem('lernen.gemini.schluessel'); }
 
 function menueHinzufuegen(lekId = null) {
   fotoZiel = lekId;
@@ -181,7 +183,49 @@ function menueHinzufuegen(lekId = null) {
     <button class="menue-punkt" data-aktion="foto" data-quelle="galerie"><span class="symbol">${I.bild}</span><span><b>Foto aus der Galerie</b><span>Ein Bild nehmen, das schon auf dem Handy ist</span></span></button>
     <button class="menue-punkt" data-aktion="gehe" data-ziel="#/neu/${lekId || ''}"><span class="symbol">${I.tastatur}</span><span><b>Von Hand eintippen</b><span>Englisch, Deutsch und eine Notiz</span></span></button>
     <button class="menue-punkt" data-aktion="importieren"><span class="symbol">${I.empfangen}</span><span><b>Lektion öffnen</b><span>Eine geteilte Vokabel-Datei laden</span></span></button>
+    <button class="menue-punkt" data-aktion="ki-einrichten"><span class="symbol">${I.stern}</span><span><b>Foto-Erkennung einrichten</b><span>${kiBereit() ? 'Eingerichtet ✓ – hier kannst du den Schlüssel ändern' : 'Einmal nötig, damit Fotos gelesen werden'}</span></span></button>
   `);
+}
+
+// ---------- Foto-Erkennung (KI) einrichten ----------
+
+let kiDanach = null; // 'kamera' oder 'galerie': nach dem Einrichten direkt weitermachen
+
+function kiEinrichten(danach = null) {
+  kiDanach = danach;
+  blattOeffnen(`
+    <h2>Foto-Erkennung einrichten</h2>
+    <p class="leise" style="margin-top:6px;font-size:14px">Die Fotos liest eine KI von Google („Gemini“). Dafür braucht die App einmal einen kostenlosen Schlüssel. Das sollte ein Erwachsener mit einem Google-Konto machen:</p>
+    <ol class="schritte">
+      <li>Öffne <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"><b>aistudio.google.com/apikey</b></a> und melde dich mit dem Google-Konto an.</li>
+      <li>Tippe auf <b>„API-Schlüssel erstellen“</b> (Create API key). Wenn gefragt wird, ein neues Projekt anlegen lassen.</li>
+      <li>Schlüssel <b>kopieren</b> (er beginnt meist mit „AIza…“) und hier einfügen.</li>
+    </ol>
+    <label class="feld">Schlüssel<input id="kiSchluessel" data-kein-fokus value="${esc(localStorage.getItem('lernen.gemini.schluessel') || '')}" placeholder="AIza…" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <p class="leise" id="kiMeldung" style="margin-top:8px;min-height:18px"></p>
+    <button class="knopf haupt breit" style="margin-top:8px" data-aktion="ki-speichern">Speichern und testen</button>
+    ${kiBereit() ? '<button class="knopf zweit breit" style="margin-top:10px" data-aktion="ki-entfernen">Schlüssel entfernen</button>' : ''}
+    <p class="leise" style="margin-top:14px;font-size:12px">Der Schlüssel bleibt nur auf diesem Handy. Die Fotos werden zum Lesen an Google geschickt. Kostenlos ist eine begrenzte Anzahl Fotos pro Tag – für Vokabelseiten reicht das gut.</p>
+  `);
+}
+
+async function kiSpeichern() {
+  const feld = document.getElementById('kiSchluessel');
+  const meldung = document.getElementById('kiMeldung');
+  const s = feld.value.replace(/\s+/g, '');
+  if (!s) { meldung.textContent = 'Bitte zuerst den Schlüssel einfügen.'; return; }
+  meldung.textContent = 'Ich teste den Schlüssel …';
+  try {
+    const ki = await import('./ki.js');
+    await ki.schluesselTesten(s);
+    ki.schluesselSetzen(s);
+    blattSchliessen();
+    toast('Foto-Erkennung ist bereit!');
+    ton('richtig');
+    if (kiDanach) document.getElementById(kiDanach).click();
+  } catch (e) {
+    meldung.textContent = e.message || String(e);
+  }
 }
 
 // ---------- Lernen ----------
@@ -615,7 +659,7 @@ async function fotoVerarbeiten(datei) {
   foto = { status: 'laden', text: 'Bild wird vorbereitet …', anteil: 0, paare: [] };
   gehe('#/foto');
   try {
-    const { erkennen } = await import('./ocr.js');
+    const { erkennen } = await import(kiBereit() ? './ki.js' : './ocr.js');
     const paare = await erkennen(datei, (text, anteil) => {
       if (!foto || foto.status !== 'laden') return;
       foto.text = text; foto.anteil = anteil || 0;
@@ -628,7 +672,7 @@ async function fotoVerarbeiten(datei) {
     ton(paare.length ? 'ei' : 'falsch');
   } catch (e) {
     console.error(e);
-    foto = { status: 'fehler', fehler: e.message || String(e) };
+    foto = { status: 'fehler', fehler: e.message || String(e), art: e.art };
   }
   if (location.hash === '#/foto') render();
 }
@@ -651,7 +695,8 @@ function seiteFoto() {
     <div class="leer" style="margin-top:12px">
       ${tierRund(zustand.begleiter || 'kueken', 96)}
       <h2 style="margin-top:12px">Ich konnte keine Vokabeln finden</h2>
-      <p>${foto.fehler ? esc(foto.fehler) + '<br>' : ''}Tipps: Gutes Licht, Handy gerade halten, nur die Vokabelliste aufs Bild nehmen.</p>
+      <p>${foto.fehler ? esc(foto.fehler) + '<br>' : ''}${foto.art === 'schluessel' || foto.art === 'netz' || foto.art === 'limit' ? '' : 'Tipps: Gutes Licht, Handy ruhig halten, nur die Vokabelliste aufs Bild nehmen.'}</p>
+      ${foto.art === 'schluessel' ? `<button class="knopf haupt breit" style="margin-top:14px" data-aktion="ki-einrichten">Schlüssel prüfen</button>` : ''}
       <div class="zwei" style="margin-top:16px">
         <button class="knopf zweit" data-aktion="foto" data-quelle="galerie">Galerie</button>
         <button class="knopf haupt" data-aktion="foto" data-quelle="kamera">${I.kamera} Neues Foto</button>
@@ -765,10 +810,18 @@ document.addEventListener('click', e => {
       if (installEreignis) { installEreignis.prompt(); installEreignis.userChoice.finally(() => { installEreignis = null; render(); }); }
       break;
     case 'hinzufuegen': menueHinzufuegen(id || null); break;
-    case 'foto':
+    case 'foto': {
+      const quelle = el.dataset.quelle === 'kamera' ? 'kamera' : 'galerie';
+      if (!kiBereit()) { kiEinrichten(quelle); break; }
       blattSchliessen();
-      document.getElementById(el.dataset.quelle === 'kamera' ? 'kamera' : 'galerie').click();
+      document.getElementById(quelle).click();
       break;
+    }
+    case 'ki-einrichten': kiEinrichten(); break;
+    case 'ki-speichern': kiSpeichern(); break;
+    case 'ki-entfernen':
+      localStorage.removeItem('lernen.gemini.schluessel'); localStorage.removeItem('lernen.gemini.modell');
+      blattSchliessen(); toast('Schlüssel entfernt'); break;
     case 'importieren': blattSchliessen(); document.getElementById('importDatei').click(); break;
     case 'lernen': lernenStarten(id); break;
     case 'einstellung':

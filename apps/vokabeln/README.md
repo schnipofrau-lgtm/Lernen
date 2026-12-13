@@ -4,7 +4,7 @@ Lern-App für Englisch-Vokabeln mit Karteikarten, Punkten und Tierbabys zum Samm
 
 ## Funktionen
 
-- **Foto → Vokabeln:** Eine Buchseite fotografieren. Die App erkennt Englisch und Deutsch und lässt Lautschrift und Überschriften weg. Danach kann man alles in einer Liste prüfen und korrigieren. Die Texterkennung (Tesseract) läuft komplett auf dem Handy.
+- **Foto → Vokabeln:** Eine Buchseite fotografieren. Die App erkennt Englisch und Deutsch und lässt Lautschrift und Überschriften weg. Die Erklärungsspalte wird als Notiz gespeichert. Danach kann man alles in einer Liste prüfen und korrigieren. Gelesen wird das Foto von Google Gemini (KI). Dafür braucht jedes Handy einmal einen kostenlosen API-Schlüssel von aistudio.google.com/apikey; er wird nur auf dem Handy gespeichert (localStorage `lernen.gemini.schluessel`, auch für andere Lern-Apps nutzbar). Ohne Schlüssel gibt es als Reserve die Texterkennung Tesseract, die auf dem Handy läuft, aber bei echten Buchfotos schwach ist.
 - **Von Hand eintippen**, mit freiwilliger Notiz.
 - **Lektionen** mit einer Vokabelliste zum Bearbeiten und Löschen.
 - **Karteikarten**: Sie klappen um, wenn man sie antippt. Bewerten geht mit „Gewusst!“ oder „Nochmal“, auch ohne vorher umzudrehen. Alternativ gibt es den Modus „Eintippen“, der Groß- und Kleinschreibung und Artikel ignoriert und bei kleinen Tippfehlern „Fast richtig“ meldet.
@@ -23,7 +23,8 @@ Alle Daten bleiben auf dem Handy (`localStorage`).
 index.html, style.css     Oberfläche
 js/app.js                 Bildschirme und Abläufe
 js/daten.js               Speichern, Lektionen, Export/Import
-js/ocr.js                 Foto → Vokabelpaare
+js/ki.js                  Foto → Vokabelpaare mit Gemini (Modell wird automatisch gewählt)
+js/ocr.js                 Foto → Vokabelpaare ohne Internet (Tesseract, Reserve)
 js/pruefen.js             Eingetippte Antworten vergleichen
 js/effekte.js             Töne, Vibration, Konfetti
 js/tiere.js               Tierbabys (Bilder in ../../shared/tiere)
