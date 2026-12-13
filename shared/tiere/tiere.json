@@ -1,0 +1,122 @@
+[
+  {
+    "id": "kueken",
+    "name": "Küken",
+    "seltenheit": "gewöhnlich",
+    "bild": "kueken.webp"
+  },
+  {
+    "id": "haeschen",
+    "name": "Häschen",
+    "seltenheit": "gewöhnlich",
+    "bild": "haeschen.webp"
+  },
+  {
+    "id": "kaetzchen",
+    "name": "Kätzchen",
+    "seltenheit": "gewöhnlich",
+    "bild": "kaetzchen.webp"
+  },
+  {
+    "id": "entchen",
+    "name": "Entchen",
+    "seltenheit": "gewöhnlich",
+    "bild": "entchen.webp"
+  },
+  {
+    "id": "ferkel",
+    "name": "Ferkel",
+    "seltenheit": "gewöhnlich",
+    "bild": "ferkel.webp"
+  },
+  {
+    "id": "lamm",
+    "name": "Lämmchen",
+    "seltenheit": "gewöhnlich",
+    "bild": "lamm.webp"
+  },
+  {
+    "id": "welpe",
+    "name": "Welpe",
+    "seltenheit": "gewöhnlich",
+    "bild": "welpe.webp"
+  },
+  {
+    "id": "fuchs",
+    "name": "Fuchsbaby",
+    "seltenheit": "selten",
+    "bild": "fuchs.webp"
+  },
+  {
+    "id": "pinguin",
+    "name": "Pinguinküken",
+    "seltenheit": "selten",
+    "bild": "pinguin.webp"
+  },
+  {
+    "id": "igel",
+    "name": "Igelbaby",
+    "seltenheit": "selten",
+    "bild": "igel.webp"
+  },
+  {
+    "id": "eichhoernchen",
+    "name": "Eichhörnchen",
+    "seltenheit": "selten",
+    "bild": "eichhoernchen.webp"
+  },
+  {
+    "id": "eule",
+    "name": "Eulenküken",
+    "seltenheit": "selten",
+    "bild": "eule.webp"
+  },
+  {
+    "id": "rehkitz",
+    "name": "Rehkitz",
+    "seltenheit": "selten",
+    "bild": "rehkitz.webp"
+  },
+  {
+    "id": "fohlen",
+    "name": "Fohlen",
+    "seltenheit": "selten",
+    "bild": "fohlen.webp"
+  },
+  {
+    "id": "panda",
+    "name": "Pandababy",
+    "seltenheit": "episch",
+    "bild": "panda.webp"
+  },
+  {
+    "id": "otter",
+    "name": "Otterbaby",
+    "seltenheit": "episch",
+    "bild": "otter.webp"
+  },
+  {
+    "id": "koala",
+    "name": "Koalababy",
+    "seltenheit": "episch",
+    "bild": "koala.webp"
+  },
+  {
+    "id": "robbe",
+    "name": "Robbenbaby",
+    "seltenheit": "episch",
+    "bild": "robbe.webp"
+  },
+  {
+    "id": "waschbaer",
+    "name": "Waschbärbaby",
+    "seltenheit": "episch",
+    "bild": "waschbaer.webp"
+  },
+  {
+    "id": "faultier",
+    "name": "Faultierbaby",
+    "seltenheit": "legendär",
+    "bild": "faultier.webp"
+  }
+]
