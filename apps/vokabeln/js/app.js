@@ -165,6 +165,7 @@ function seiteStart() {
       <p>Fotografiere eine Vokabelliste aus deinem Buch oder tippe Vokabeln ein.</p>
       <button class="knopf haupt" style="margin-top:14px" data-aktion="hinzufuegen">${I.plus} Vokabeln hinzufügen</button>
     </div>`}
+  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 2</p>
   ${untereLeiste('start')}`;
 }
 
