@@ -129,8 +129,8 @@ function lesbarkeit(woerter) {
 async function richtungFinden(w, canvas) {
   const klein = verkleinern(canvas, 1400);
   let beste = { grad: 0, punkte: -1 };
-  for (const grad of [0, 90, 270]) {
-    fortschrittMelden('Finde heraus, wie das Foto liegt …', grad === 0 ? 0.1 : grad === 90 ? 0.4 : 0.7);
+  for (const grad of [0, 90, 270, 180]) {
+    fortschrittMelden('Finde heraus, wie das Foto liegt …', [0.1, 0.3, 0.5, 0.7][[0, 90, 270, 180].indexOf(grad)]);
     const { data } = await w.recognize(drehen(klein, grad), {}, { blocks: true, text: false });
     const woerter = woerterAus(data);
     const punkte = lesbarkeit(woerter);

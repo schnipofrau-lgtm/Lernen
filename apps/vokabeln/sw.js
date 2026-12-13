@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar.
 // Bei Änderungen an der App VERSION erhöhen, damit Handys die neue Fassung laden.
-const VERSION = 'vokabeln-v4';
+const VERSION = 'vokabeln-v5';
 
 const GRUNDDATEIEN = [
   './',
