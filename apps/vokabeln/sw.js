@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar.
 // Bei Änderungen an der App VERSION erhöhen, damit Handys die neue Fassung laden.
-const VERSION = 'vokabeln-v8';
+const VERSION = 'vokabeln-v9';
 
 const GRUNDDATEIEN = [
   './',
@@ -12,6 +12,7 @@ const GRUNDDATEIEN = [
   './js/effekte.js',
   './js/ocr.js',
   './js/ki.js',
+  './js/textimport.js',
   './js/pruefen.js',
   './js/tiere.js',
   './icons/icon-192.png',

@@ -4,6 +4,7 @@ import {
   findeKarte, fortschritt, serieAktualisieren, serieTage, lektionExport, lektionImport, EI_PUNKTE
 } from './daten.js';
 import { antwortPruefen } from './pruefen.js';
+import { textZuPaaren, SATZ_FUER_CLAUDE } from './textimport.js';
 import { ton, vibrieren, konfetti, schweben, toast, animieren } from './effekte.js';
 import { tiereLaden, TIERE, tier, bild, tierZiehen, tierBekommen, anzahlGesammelt, SELTENHEIT } from './tiere.js';
 
@@ -165,7 +166,7 @@ function seiteStart() {
       <p>Fotografiere eine Vokabelliste aus deinem Buch oder tippe Vokabeln ein.</p>
       <button class="knopf haupt" style="margin-top:14px" data-aktion="hinzufuegen">${I.plus} Vokabeln hinzufügen</button>
     </div>`}
-  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 7</p>
+  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 8</p>
   ${untereLeiste('start')}`;
 }
 
@@ -181,6 +182,7 @@ function menueHinzufuegen(lekId = null) {
     <h2>Vokabeln hinzufügen</h2>
     <button class="menue-punkt" data-aktion="foto" data-quelle="kamera"><span class="symbol">${I.kamera}</span><span><b>Foto machen</b><span>Buchseite fotografieren, die App erkennt die Wörter</span></span></button>
     <button class="menue-punkt" data-aktion="foto" data-quelle="galerie"><span class="symbol">${I.bild}</span><span><b>Foto aus der Galerie</b><span>Ein Bild nehmen, das schon auf dem Handy ist</span></span></button>
+    <button class="menue-punkt" data-aktion="gehe" data-ziel="#/text"><span class="symbol">${I.liste}</span><span><b>Text einfügen</b><span>Eine Vokabelliste einfügen, z. B. von Claude</span></span></button>
     <button class="menue-punkt" data-aktion="gehe" data-ziel="#/neu/${lekId || ''}"><span class="symbol">${I.tastatur}</span><span><b>Von Hand eintippen</b><span>Englisch, Deutsch und eine Notiz</span></span></button>
     <button class="menue-punkt" data-aktion="importieren"><span class="symbol">${I.empfangen}</span><span><b>Lektion öffnen</b><span>Eine geteilte Vokabel-Datei laden</span></span></button>
     <button class="menue-punkt" data-aktion="ki-einrichten"><span class="symbol">${I.stern}</span><span><b>Foto-Erkennung einrichten</b><span>${kiBereit() ? 'Eingerichtet ✓ – hier kannst du den Schlüssel ändern' : 'Einmal nötig, damit Fotos gelesen werden'}</span></span></button>
@@ -779,6 +781,46 @@ function seiteFoto() {
   <button class="knopf haupt breit" style="margin-top:14px" data-aktion="foto-speichern">Vokabeln speichern</button>`;
 }
 
+// ---------- Text einfügen ----------
+
+let textEntwurf = '';
+
+function seiteText() {
+  return `
+  <button class="zurueck" data-aktion="gehe" data-ziel="#/">${I.zurueck} Zurück</button>
+  <h1 style="margin-top:4px">Text einfügen</h1>
+  <div class="box" style="margin-top:12px">
+    <h2 style="font-size:18px">So geht's mit Claude</h2>
+    <ol class="schritte">
+      <li>Tippe auf <b>„Satz kopieren“</b>.</li>
+      <li>Öffne Claude, mache ein Foto von der Buchseite und füge den Satz dazu ein.</li>
+      <li>Kopiere Claudes Antwort und füge sie unten ein.</li>
+    </ol>
+    <button class="knopf zweit breit" style="margin-top:10px" data-aktion="satz-kopieren">Satz kopieren</button>
+  </div>
+  <label class="feld" style="margin-top:16px">Vokabeln (eine pro Zeile: englisch | deutsch | notiz)
+    <textarea id="textEingabe" rows="10" placeholder="task | Aufgabe | Please do this task.&#10;logistics | Logistik" autocapitalize="off" spellcheck="false">${esc(textEntwurf)}</textarea>
+  </label>
+  ${navigator.clipboard?.readText ? `<button class="knopf zweit breit" style="margin-top:10px" data-aktion="text-einfuegen">Aus der Zwischenablage einfügen</button>` : ''}
+  <button class="knopf haupt breit" style="margin-top:10px" data-aktion="text-pruefen">Vokabeln übernehmen</button>
+  ${untereLeiste('')}`;
+}
+
+function textPruefen() {
+  const feld = document.getElementById('textEingabe');
+  textEntwurf = feld?.value || '';
+  const paare = textZuPaaren(textEntwurf);
+  if (!paare.length) {
+    toast('Ich finde keine Vokabeln. Bitte eine pro Zeile: englisch | deutsch');
+    ton('falsch');
+    return;
+  }
+  textEntwurf = '';
+  foto = { status: 'fertig', paare };
+  ton('ei');
+  gehe('#/foto');
+}
+
 function paarZeile(p, i) {
   return `<div class="paar" data-i="${i}">
     <input aria-label="Englisch, Zeile ${i + 1}" value="${esc(p.en)}" data-feld="en" class="${p.en ? '' : 'leer-feld'}" autocapitalize="off">
@@ -985,6 +1027,20 @@ document.addEventListener('click', e => {
       paareNeuZeichnen(); toast('Englisch und Deutsch getauscht');
       break;
     case 'foto-speichern': fotoSpeichern(); break;
+    case 'satz-kopieren':
+      navigator.clipboard?.writeText(SATZ_FUER_CLAUDE)
+        .then(() => toast('Satz kopiert – jetzt in Claude einfügen'))
+        .catch(() => toast('Kopieren ging nicht'));
+      break;
+    case 'text-einfuegen':
+      navigator.clipboard.readText().then(t => {
+        const feld = document.getElementById('textEingabe');
+        if (!t) { toast('Die Zwischenablage ist leer'); return; }
+        feld.value = feld.value.trim() ? feld.value.trimEnd() + '\n' + t : t;
+        textEntwurf = feld.value;
+      }).catch(() => toast('Bitte lange ins Feld tippen und „Einfügen“ wählen'));
+      break;
+    case 'text-pruefen': textPruefen(); break;
     case 'foto-abbrechen': foto = null; gehe('#/'); break;
   }
 });
@@ -1026,6 +1082,7 @@ function render() {
     case 'liste': html = seiteListe(param); break;
     case 'neu': html = seiteNeu(param); handLektionId = null; break;
     case 'foto': html = seiteFoto(); break;
+    case 'text': html = seiteText(); break;
     default: html = seiteStart();
   }
   app.innerHTML = html;
