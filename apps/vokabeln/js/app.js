@@ -165,7 +165,7 @@ function seiteStart() {
       <p>Fotografiere eine Vokabelliste aus deinem Buch oder tippe Vokabeln ein.</p>
       <button class="knopf haupt" style="margin-top:14px" data-aktion="hinzufuegen">${I.plus} Vokabeln hinzufügen</button>
     </div>`}
-  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 2</p>
+  <p class="leise" style="text-align:center;font-size:12px;margin:18px 0 90px">Version 3</p>
   ${untereLeiste('start')}`;
 }
 
@@ -923,6 +923,10 @@ window.addEventListener('hashchange', () => { blattSchliessen(); render(); });
   }
   render();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline-Modus nicht verfügbar', err));
+    // Sobald eine neue Version bereit ist, einmal neu laden
+    if (navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    }
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(err => console.warn('Offline-Modus nicht verfügbar', err));
   }
 })();

@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar.
 // Bei Änderungen an der App VERSION erhöhen, damit Handys die neue Fassung laden.
-const VERSION = 'vokabeln-v3';
+const VERSION = 'vokabeln-v4';
 
 const GRUNDDATEIEN = [
   './',
@@ -54,7 +54,7 @@ self.addEventListener('fetch', event => {
     return;
   }
   event.respondWith(
-    fetch(req).then(antwort => {
+    fetch(req, { cache: 'no-cache' }).then(antwort => {
       if (antwort.ok) {
         const kopie = antwort.clone();
         caches.open(VERSION).then(c => c.put(req, kopie));
